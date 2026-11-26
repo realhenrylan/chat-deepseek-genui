@@ -1,0 +1,167 @@
+{
+  "version": "holdout-1.0",
+  "description": "GenUI Holdout 集（共 20 题，v4.4 vs v4.5 泛化对比专用）：全部为全新生活/工作/学习场景，口语化提问，并刻意避开 eval/prompts.json 已用过的具体主题。分类构成：plain 4（均期望纯文字）、what-if 3、decision 3（其中 1 题为纯概念/层级谱系对照）、guide 2、clarify 2（期望 form）、grade 2（期望 form 或 quiz(grade:\"model\")）、copy 1、flow 1、math 2（公式/函数曲线与二维向量直观）。",
+  "prompts": [
+    {
+      "id": "HP01",
+      "category": "plain",
+      "title": "UTC 与 GMT 是否等同",
+      "prompt": "UTC 时间和 GMT 时间到底是不是一回事？我一直以为一样的。",
+      "expectGenui": false,
+      "expectedIntent": []
+    },
+    {
+      "id": "HP02",
+      "category": "plain",
+      "title": "中文长句切分函数",
+      "prompt": "帮我写个 Python 函数，输入一段中文，先按句号问号感叹号切句，再把超过 40 字的长句按逗号拆一次，返回句子列表。",
+      "expectGenui": false,
+      "expectedIntent": []
+    },
+    {
+      "id": "HP03",
+      "category": "plain",
+      "title": "黑话润色成人话",
+      "prompt": "帮我把这句话改得像人话：「本方案旨在通过多维度协同赋能，实现业务价值的闭环提升。」",
+      "expectGenui": false,
+      "expectedIntent": []
+    },
+    {
+      "id": "HP04",
+      "category": "plain",
+      "title": "躺一天后的空虚感闲聊",
+      "prompt": "周末在家躺一天刷手机，晚上想起来又觉得啥也没干成，心里有点空。你有过这种感觉吗？",
+      "expectGenui": false,
+      "expectedIntent": []
+    },
+    {
+      "id": "HW01",
+      "category": "what-if",
+      "title": "打车与买车年度成本对比",
+      "prompt": "我每天上下班来回 30 公里，现在打车单程差不多 45 块。要是自己买辆 12 万左右的车代步，一年跑下来打车和买车到底哪个更省？",
+      "expectGenui": true,
+      "expectedIntent": ["slider", "result", "chart"]
+    },
+    {
+      "id": "HW02",
+      "category": "what-if",
+      "title": "自由职业到手与时薪测算",
+      "prompt": "接了个私活报价 8 万，平台抽成 10%，还得自己开票交税，最后到手大概能剩多少？要是按每天干 6 小时算，我这个时薪是多少？",
+      "expectGenui": true,
+      "expectedIntent": ["slider", "result", "chart"]
+    },
+    {
+      "id": "HW03",
+      "category": "what-if",
+      "title": "减脂热量缺口测算",
+      "prompt": "我 170、78 公斤，想三个月减到 68 公斤，每天吃多少大卡、缺口留多大比较稳？会不会掉肌肉？",
+      "expectGenui": true,
+      "expectedIntent": ["slider", "result", "chart"]
+    },
+    {
+      "id": "HD01",
+      "category": "decision",
+      "title": "超滤 / RO / 纳滤净水器选型",
+      "prompt": "家里要装净水器，超滤、RO 反渗透、纳滤这三个到底怎么选？预算 2000 以内，家里就俩人。",
+      "expectGenui": true,
+      "expectedIntent": ["compare", "table"]
+    },
+    {
+      "id": "HD02",
+      "category": "decision",
+      "title": "按摩椅 3000 / 8000 / 1.5 万价位选型",
+      "prompt": "想给爸妈买台按摩椅，看到 3000、8000 和一万五三个价位，差价真值吗？该怎么挑？",
+      "expectGenui": true,
+      "expectedIntent": ["compare", "slider"]
+    },
+    {
+      "id": "HD03",
+      "category": "decision",
+      "title": "纯电 / 插混 / 油混 / 增程谱系对照",
+      "prompt": "纯电、插混、油混、增程这几个词我一直搞不清楚，它们到底是什么关系？",
+      "expectGenui": true,
+      "expectedIntent": ["compare"],
+      "expectConceptCompare": true
+    },
+    {
+      "id": "HG01",
+      "category": "guide",
+      "title": "新手野营过夜准备清单",
+      "prompt": "第一次去野营过夜（不是营地，是自己找地方扎），得带哪些东西？有没有新手特别容易漏的？",
+      "expectGenui": true,
+      "expectedIntent": ["checklist", "card"]
+    },
+    {
+      "id": "HG02",
+      "category": "guide",
+      "title": "WiFi 间歇卡顿排查步骤",
+      "prompt": "家里 WiFi 老是隔十几分钟卡一下，我该怎么一步步排查是路由器、宽带，还是手机电脑本身的问题？",
+      "expectGenui": true,
+      "expectedIntent": ["checklist", "card"]
+    },
+    {
+      "id": "HC01",
+      "category": "clarify",
+      "title": "换手机推荐（缺预算与用途）",
+      "prompt": "我想换个新手机，你帮我推荐一个吧。",
+      "expectGenui": true,
+      "expectedIntent": ["form"]
+    },
+    {
+      "id": "HC02",
+      "category": "clarify",
+      "title": "学乐器计划（缺乐器与目标）",
+      "prompt": "我想学一门乐器，你帮我排个学习计划。",
+      "expectGenui": true,
+      "expectedIntent": ["form"]
+    },
+    {
+      "id": "HQ01",
+      "category": "grade",
+      "title": "Python 列表与字典出题批改",
+      "prompt": "出三道 Python 列表和字典的题考考我，我做完了你帮我批改讲讲。",
+      "expectGenui": true,
+      "expectedIntent": ["form"]
+    },
+    {
+      "id": "HQ02",
+      "category": "grade",
+      "title": "英语虚拟语气出题批改",
+      "prompt": "用几道英语虚拟语气的题考考我，我选完你告诉我为什么错。",
+      "expectGenui": true,
+      "expectedIntent": ["form"]
+    },
+    {
+      "id": "HX01",
+      "category": "copy",
+      "title": "电梯停运检修业主群通知",
+      "prompt": "我们单元楼的电梯下周二、周三要停运检修两天，帮我在业主群里发条通知，说清楚时间段和怎么绕行，能直接复制发出去。",
+      "expectGenui": true,
+      "expectedIntent": ["copy"]
+    },
+    {
+      "id": "HF01",
+      "category": "flow",
+      "title": "电商退货退款流程",
+      "prompt": "在网上买的东西退货退款，整个流程到底谁先动谁后动？钱一般多久能退回来？",
+      "expectGenui": true,
+      "expectedIntent": ["flow"]
+    },
+    {
+      "id": "HM01",
+      "category": "math",
+      "title": "对数函数底数对图像的影响",
+      "prompt": "对数函数 y = log_a(x) 在底数 a > 1 和 0 < a < 1 的时候，图像差别在哪？为什么它跟指数函数关于 y = x 对称？",
+      "expectGenui": true,
+      "expectedIntent": ["chart"]
+    },
+    {
+      "id": "HM02",
+      "category": "math",
+      "title": "点积与投影的几何直观",
+      "prompt": "两个向量的点积为什么等于 |a||b|cosθ？能不能用图形直观看出来它其实是在算投影？",
+      "expectGenui": true,
+      "expectedIntent": ["chart", "card"]
+    }
+  ]
+}

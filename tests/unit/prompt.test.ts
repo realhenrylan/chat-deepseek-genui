@@ -7,6 +7,10 @@ import {
   GENUI_PROMPT_TEXT,
   GENUI_PROMPT_TOOL_START,
   GENUI_PROMPT_VERSION,
+  GENUI_PROMPT_V44_START,
+  GENUI_PROMPT_V44_TEXT,
+  GENUI_PROMPT_TOOL_V44_START,
+  GENUI_TOOL_PROMPT_V44_TEXT,
   GENUI_PROMPT_V43_START,
   GENUI_PROMPT_V43_TEXT,
   GENUI_PROMPT_TOOL_V43_START,
@@ -62,6 +66,8 @@ describe('默认增强提示词', () => {
     expect(hash(GENUI_TOOL_PROMPT_V42_TEXT)).toBe('5371993d9bc04436479ba27c38b54f915f64fa712663925729127b4b7f0f687b');
     expect(hash(GENUI_PROMPT_V43_TEXT)).toBe('fa138fb49d13ca6eb3da9932ebc104ec1275b57c9ac60e814e2bf503f51a26cd');
     expect(hash(GENUI_TOOL_PROMPT_V43_TEXT)).toBe('909621db19300f2e7db8f66454eb0f6f7c381eb8e405c2f7a6460cea561b6671');
+    expect(hash(GENUI_PROMPT_V44_TEXT)).toBe('cc187ca7c1ca10833e80e5875bd69de135b4b072a8e2871b1cc893a888f109ec');
+    expect(hash(GENUI_TOOL_PROMPT_V44_TEXT)).toBe('3cd836de23d143f264d352c2bfb12342bf3e1d195c430bf28dab89da37260e5f');
     for (const text of [
       GENUI_PROMPT_V31_TEXT,
       GENUI_TOOL_PROMPT_V31_TEXT,
@@ -71,6 +77,8 @@ describe('默认增强提示词', () => {
       GENUI_TOOL_PROMPT_V42_TEXT,
       GENUI_PROMPT_V43_TEXT,
       GENUI_TOOL_PROMPT_V43_TEXT,
+      GENUI_PROMPT_V44_TEXT,
+      GENUI_TOOL_PROMPT_V44_TEXT,
     ]) {
       expect(describeGenuiDraftPrompt(`${USER_DRAFT}\n\n${text}`).kind).toBe('intact');
       expect(appendGenuiPrompt(`${USER_DRAFT}\n\n${text}`).inserted).toBe(false);
@@ -79,7 +87,7 @@ describe('默认增强提示词', () => {
   });
 
   it('版本化标记与完整文本首尾一致', () => {
-    expect(GENUI_PROMPT_VERSION).toBe('4.4');
+    expect(GENUI_PROMPT_VERSION).toBe('4.5');
     expect(GENUI_PROMPT_START).toContain(`v${GENUI_PROMPT_VERSION}`);
     expect(GENUI_PROMPT_TEXT.startsWith(GENUI_PROMPT_START)).toBe(true);
     expect(GENUI_PROMPT_TEXT.endsWith(GENUI_PROMPT_END)).toBe(true);
@@ -88,16 +96,13 @@ describe('默认增强提示词', () => {
 
   it('明确 section/columns 组合原则与容器可用宽度自适应说明', () => {
     expect(GENUI_PROMPT_TEXT).toContain('通过标题与留白组织逻辑分组');
-    expect(GENUI_PROMPT_TEXT).toContain('按卡片容器实际可用宽度自动切换');
-    expect(GENUI_PROMPT_TEXT).toContain('宽时并列、窄栏自动上下单列');
-    expect(GENUI_PROMPT_TEXT).toContain('推荐将可调参数与核心结果放入 2 列 columns 并列对照');
-    expect(GENUI_PROMPT_TEXT).toContain('关键说明、警告和假设保持直接可见');
+    expect(GENUI_PROMPT_TEXT).toContain('按卡片实际宽度自动切换并列或单列');
+    expect(GENUI_PROMPT_TEXT).toContain('推荐把可调参数与核心结果放 2 列并列对照');
+    expect(GENUI_PROMPT_TEXT).toContain('关键说明、警告与假设保持直接可见');
   });
 
   it('只把显式 primary 描述为展示强调', () => {
-    expect(GENUI_PROMPT_TEXT).toContain('前两个显式 primary');
-    expect(GENUI_PROMPT_TEXT).toContain('不参与求值');
-    expect(GENUI_PROMPT_TEXT).toContain('不要按数值大小、标签文字或派生顺序猜测业务重要性');
+    expect(GENUI_PROMPT_TEXT).toContain('emphasis 只标核心 1–2 个 primary');
   });
 
   it('包含真实协议的核心组件、绑定、运算与限制说明', () => {
@@ -342,7 +347,7 @@ describe('旧版 v3.0 兼容草稿识别与平滑切换', () => {
 describe('v4.0 智能界面内联穿插协议提示词特性', () => {
   it('覆盖 7 种 w1 原子小组件语法与自然穿插引导', () => {
     expect(GENUI_PROMPT_TEXT).toContain('穿插排版');
-    expect(GENUI_PROMPT_TEXT).toContain('0 到 3 个轻量小组件');
+    expect(GENUI_PROMPT_TEXT).toContain('1 到 3 个小组件');
     expect(GENUI_PROMPT_TEXT).toContain('"w":"quiz"');
     expect(GENUI_PROMPT_TEXT).toContain('"w":"card"');
     expect(GENUI_PROMPT_TEXT).toContain('"w":"compare"');
@@ -372,10 +377,10 @@ describe('v4.1 / v4.2 内联组件、回流表单与历史版本兼容', () => {
     expect(GENUI_PROMPT_TEXT).toContain('"w":"timeline"');
     expect(GENUI_PROMPT_TEXT).toContain('"w":"spoiler"');
     expect(GENUI_PROMPT_TEXT).toContain('"w":"poll"');
-    expect(GENUI_PROMPT_TEXT).toContain('在演进脉络与故障时序处配 timeline');
+    expect(GENUI_PROMPT_TEXT).toContain('演进脉络与故障时序配 timeline');
 
-    expect(GENUI_PROMPT_START).toContain('v4.4');
-    expect(GENUI_PROMPT_TOOL_START).toContain('v4.4');
+    expect(GENUI_PROMPT_START).toContain(`v${GENUI_PROMPT_VERSION}`);
+    expect(GENUI_PROMPT_TOOL_START).toContain(`v${GENUI_PROMPT_VERSION}`);
     expect(GENUI_PROMPT_TEXT).toContain('**本地交互**');
     expect(GENUI_PROMPT_TEXT).toContain('**回流交互**');
     expect(GENUI_PROMPT_TEXT).toContain('每次回答最多 1 个 form');
@@ -394,7 +399,8 @@ describe('v4.1 / v4.2 内联组件、回流表单与历史版本兼容', () => {
     for (const text of [GENUI_PROMPT_TEXT, GENUI_TOOL_PROMPT_TEXT]) {
       expect(text).toContain('"selectable":true|false?');
       expect(text).toContain('compare 规则：');
-      expect(text).toContain('GeForce/GTX/RTX');
+      expect(text).toContain('三个及以上名称的关系定位必须给 card + compare 谱系');
+      expect(text).toContain('绝不写 highlight');
     }
     for (const text of [GENUI_PROMPT_V42_TEXT, GENUI_TOOL_PROMPT_V42_TEXT]) {
       expect(text.includes('"selectable":true|false?')).toBe(false);
@@ -435,12 +441,210 @@ describe('v4.1 / v4.2 内联组件、回流表单与历史版本兼容', () => {
       GENUI_TOOL_PROMPT_V42_TEXT,
       GENUI_PROMPT_V43_TEXT,
       GENUI_TOOL_PROMPT_V43_TEXT,
+      GENUI_PROMPT_V44_TEXT,
+      GENUI_TOOL_PROMPT_V44_TEXT,
     ]) {
       expect(describeGenuiDraftPrompt(`${USER_DRAFT}\n\n${legacyText}`).kind).toBe('intact');
       expect(hasGenuiPrompt(legacyText)).toBe(true);
     }
+
+    // v4.4 完整文本逐字保留，且仍带 copy/flow 语法
+    expect(GENUI_PROMPT_V44_TEXT.startsWith(GENUI_PROMPT_V44_START)).toBe(true);
+    expect(GENUI_TOOL_PROMPT_V44_TEXT.startsWith(GENUI_PROMPT_TOOL_V44_START)).toBe(true);
+    expect(GENUI_PROMPT_V44_TEXT.includes('"w":"copy"')).toBe(true);
+    expect(GENUI_PROMPT_V44_TEXT.includes('"w":"flow"')).toBe(true);
     expect(hasGenuiPrompt(GENUI_PROMPT_TEXT)).toBe(true);
     expect(hasGenuiPrompt(GENUI_TOOL_PROMPT_TEXT)).toBe(true);
+  });
+});
+
+describe('v4.5 精简协议与批改开放', () => {
+  it('新增三选一门控，明确纯文字、穿插小组件与综合看板的分流', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('先判断本轮类型');
+    expect(GENUI_PROMPT_TEXT).toContain('只用普通文字');
+    expect(GENUI_PROMPT_TEXT).toContain('1 到 3 个小组件');
+    expect(GENUI_PROMPT_TEXT).toContain('综合看板');
+  });
+
+  it('quiz 开放 grade:"model" 批改形态，并禁止泄露本地答案', () => {
+    for (const text of [GENUI_PROMPT_TEXT, GENUI_TOOL_PROMPT_TEXT]) {
+      expect(text).toContain('"grade":"model"');
+      expect(text).toContain('不要写 answer/explain');
+      expect(text).toContain('"questions"');
+    }
+  });
+
+  it('补充 JSON 中文引号避坑与本地公式渲染说明', () => {
+    for (const text of [GENUI_PROMPT_TEXT, GENUI_TOOL_PROMPT_TEXT]) {
+      expect(text).toContain('字符串里的中文引号用「」或“”');
+      expect(text).toContain('不要未转义的英文双引号');
+      expect(text).toContain('$$');
+    }
+  });
+
+  it('显式说明表达式不支持乘方与对数，含幂公式改用表格或文字', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('没有乘方/开方/对数/三角函数');
+    expect(GENUI_PROMPT_TEXT).toContain('含幂运算的公式改用 table 或文字');
+  });
+
+  it('首段对普通问答给出强拦截，明确跳过全部组件', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('跳过下方所有组件');
+    expect(GENUI_PROMPT_TEXT).toContain('简短二元概念问答');
+    expect(GENUI_PROMPT_TEXT).toContain('泛泛开放的个人建议');
+    expect(GENUI_PROMPT_TEXT).not.toContain('概念解释后配');
+  });
+
+  it('补回模型标量键清单，并约束 explain 只在 models 非空时可用', () => {
+    for (const token of [
+      'income/expenses/balance/overspend/usage/itemCount',
+      'horizon/planCount/lowestTotalCost/lowestUnitCost',
+      'candidateCount/eligibleCount/rankedCount/topScore/weightTotal/dimensionCount',
+    ]) {
+      expect(GENUI_PROMPT_TEXT).toContain(token);
+    }
+    expect(GENUI_PROMPT_TEXT).toContain('仅在 models 非空时可用');
+    expect(GENUI_PROMPT_TEXT).toContain('model 必须引用已声明的 model id');
+  });
+
+  it('把滑块元素与数值项的标签字段分开，避免防串味失败', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('slider 元素只写 kind 与 bind');
+    expect(GENUI_PROMPT_TEXT).toContain('minLabel/maxLabel 属于 state 数值项');
+    expect(GENUI_PROMPT_TEXT).toContain('不要放不联动的写死静态图');
+  });
+
+  it('写死批改场景：只输出 1 个 quiz(grade:"model")，禁止本地判分与纯文本出题', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('用户的选择不会传回给你');
+    expect(GENUI_PROMPT_TEXT).toContain('禁止纯文本出题');
+    expect(GENUI_PROMPT_TEXT).toContain('禁止带 answer/explain 的本地 quiz');
+    expect(GENUI_PROMPT_TEXT).toContain('仅输出 1 个 quiz(grade:"model")');
+    expect(GENUI_PROMPT_TEXT).toContain('不要再补第二个批改块或 form');
+    expect(GENUI_PROMPT_TEXT).toContain('用户要求你批改时必选');
+  });
+
+  it('澄清缺口改为文末 1 个 form，而不是文字反问句', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('不要写文字反问句');
+    expect(GENUI_PROMPT_TEXT).toContain('直接把这些维度做成文末 1 个 form');
+  });
+
+  it('三方及以上概念谱系对照一律 selectable:false，保住 D06 又不误伤普通问答', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('三方及以上的概念、品牌、层级谱系对照');
+  });
+
+  it('恢复数学与向量图解的触发语境', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('items[].math');
+    expect(GENUI_PROMPT_TEXT).toContain('result.formula');
+    expect(GENUI_PROMPT_TEXT).toContain('画受控图解');
+    expect(GENUI_PROMPT_TEXT).toContain('series 可空，空则须给 vectors 或 annotations，禁发空图');
+  });
+
+  it('穿插小组件范围要覆盖清单、对比、测算与图解，且不受①限制', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('不要退回纯文字或 Markdown 表格');
+    expect(GENUI_PROMPT_TEXT).toContain('流程梳理');
+    expect(GENUI_PROMPT_TEXT).toContain('不受①限制');
+  });
+
+  it('穿插小组件范围细化为可识别的触发条件', () => {
+    for (const token of [
+      '测算与成本对比',
+      '多方案选型或三方及以上的概念、品牌、层级谱系对照',
+      '数学公式与图解',
+    ]) {
+      expect(GENUI_PROMPT_TEXT).toContain(token);
+    }
+  });
+
+  it('补上 filters 形状与括号配对的避坑提示', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('"filters"?:');
+    expect(GENUI_PROMPT_TEXT).toContain('"dimension":"维度id"');
+    expect(GENUI_PROMPT_TEXT).toContain('别套一层 "id"');
+    expect(GENUI_PROMPT_TEXT).toContain('每个块写完核对括号配对');
+  });
+
+  it('已有足够参数时直接给结果与界面，不再用 form 索要偏好', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('已给足参数，或清单/测算/对比/讲解/概念对照能作答时');
+    expect(GENUI_PROMPT_TEXT).toContain('严禁文末再附 form 或索要偏好');
+    expect(GENUI_PROMPT_TEXT).toContain('每次回答最多 1 个 form');
+    expect(GENUI_PROMPT_TEXT).toContain('收齐，不要只给泛泛方案');
+  });
+
+  it('堵住三类 schema 踩坑：table 无 caption、columns 至少 2 列、unit 不填空串', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('table 也没有 caption');
+    expect(GENUI_PROMPT_TEXT).toContain('columns 只含 kind 与 columns 且至少 2 列');
+    expect(GENUI_PROMPT_TEXT).toContain('多写即非法');
+    expect(GENUI_PROMPT_TEXT).toContain('unit 与 minLabel/maxLabel 别填空串');
+    expect(GENUI_PROMPT_TEXT).toContain('没有就整条省略');
+  });
+
+  it('补两处实测踩坑：chart domain 必须是对象、可复制模板必须用 copy 块', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('domain 必须是 {"start","end"} 对象，不能写数组');
+    expect(GENUI_PROMPT_TEXT).toContain('要可复制粘贴的模板必须用它');
+  });
+
+  it('批改题不受强拦截限制，且多道小题只放在同一个 questions 里', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('不受①限制');
+    expect(GENUI_PROMPT_TEXT).toContain('多题同一个 questions');
+  });
+
+  it('泛泛生活建议即使讲条理也不插 checklist', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('泛泛开放的个人建议');
+    expect(GENUI_PROMPT_TEXT).toContain('用户要「清单」「检查项」时必须用它');
+  });
+
+  it('堵住 r5 实测的其余踩坑：单 fence 单对象、函数曲线不带 smooth、derived 每节点都要 op', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('一个 fence 只放 1 个 JSON 对象');
+    expect(GENUI_PROMPT_TEXT).toContain('函数曲线只写 label 与 function');
+    expect(GENUI_PROMPT_TEXT).toContain('每个节点都要有 op');
+    expect(GENUI_PROMPT_TEXT).toContain('凑不满就放顶层');
+    expect(GENUI_PROMPT_TEXT).toContain('必须真的输出该块');
+  });
+
+  it('堵住 r6 实测踩坑：samples 上限、caption 引号、数组元素完整对象、flow 不被 timeline 顶替', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('"samples"?:5–50');
+    expect(GENUI_PROMPT_TEXT).toContain('caption、desc 同');
+    expect(GENUI_PROMPT_TEXT).toContain('数组元素必须是完整对象');
+    expect(GENUI_PROMPT_TEXT).toContain('长链表达式拆成多条 derived');
+    expect(GENUI_PROMPT_TEXT).toContain('流程链路架构必须配 flow');
+    expect(GENUI_PROMPT_TEXT).toContain('别用 timeline 顶替');
+  });
+
+  it('文末追问一律改成 form，含参函数题必须给交互', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('「如果你告诉我…」这类追问');
+    expect(GENUI_PROMPT_TEXT).toContain('含参函数题给 slider + 函数曲线');
+  });
+
+  it('堵住 r7 实测踩坑：看板顶层不许加 caption/sortable/state_ids，向量 label 不写空串', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('顶层只这 7 个键');
+    expect(GENUI_PROMPT_TEXT).toContain('别写 caption/sortable/state_ids');
+    expect(GENUI_PROMPT_TEXT).toContain('说明放 note');
+    expect(GENUI_PROMPT_TEXT).toContain('label 别写空串');
+    expect(GENUI_PROMPT_TEXT).toContain('不写 value');
+  });
+
+  it('value 的 source 必写 kind 且 unit/emphasis 不进 source，禁止占位键', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('来源三选一 {"kind":"state","id"}');
+    expect(GENUI_PROMPT_TEXT).toContain('kind 必写');
+    expect(GENUI_PROMPT_TEXT).toContain('unit 与 emphasis 写在 value 对象上、不要写进 source');
+    expect(GENUI_PROMPT_TEXT).toContain('模型来源写 "source":{"kind":"model","model":"id"} 且不写 items');
+    expect(GENUI_PROMPT_TEXT).toContain('并写全 "kind" 与 "chartType"');
+    expect(GENUI_PROMPT_TEXT).toContain('…_placeholder');
+  });
+
+  it('第二轮线 r2 补洞：空图底线、函数曲线算子边界、形态 1 无 table、块间过渡与代码实现不附 flow', () => {
+    expect(GENUI_PROMPT_TEXT).toContain('禁发空图');
+    expect(GENUI_PROMPT_TEXT).toContain('无 log/sin/pow');
+    expect(GENUI_PROMPT_TEXT).toContain('非四则改离散 points 或 formula');
+    expect(GENUI_PROMPT_TEXT).toContain('别编造 op');
+    expect(GENUI_PROMPT_TEXT).toContain('形态 1：轻量小组件（首选；无 table');
+    expect(GENUI_PROMPT_TEXT).toContain('禁写 "w":"table"');
+    expect(GENUI_PROMPT_TEXT).toContain('两代码块间至少一句过渡');
+    expect(GENUI_PROMPT_TEXT).toContain('别连续堆叠');
+    expect(GENUI_PROMPT_TEXT).toContain('脚本/算法只给文字，别附 flow');
+  });
+
+  it('精简后总长度控制在预算内，且工具栏与自动模式共享协议正文', () => {
+    expect(GENUI_PROMPT_TEXT.length).toBeLessThanOrEqual(8000);
+    const sharedTail = (text: string) => text.slice(text.indexOf('内容分工与穿插排版'));
+    expect(sharedTail(GENUI_TOOL_PROMPT_TEXT)).toBe(sharedTail(GENUI_PROMPT_TEXT));
   });
 });
 

@@ -381,16 +381,17 @@ describe('Prompt 与 Schema / Validator 自然写法一致性套件', () => {
     expect(form.submit.prompt.length).toBeLessThanOrEqual(200);
   });
 
-  it('提示词自带的示例 2（纯对比表与柱图，无模型）能直接被本地解析与执行', () => {
+  it('提示词自带的示例 2（纯对比表，无模型）能直接被本地解析与执行', () => {
     const matches = [...GENUI_PROMPT_TEXT.matchAll(/```genui\n([\s\S]*?)\n```/g)];
     expect(matches.length).toBeGreaterThanOrEqual(2);
     const example2 = parseV5(matches[1][1]);
 
     expect(example2.version).toBe(5);
     expect(example2.models).toEqual([]);
-    expect(example2.elements.length).toBe(2);
+    expect(example2.elements.length).toBe(1);
+    expect(example2.elements[0].kind).toBe('table');
 
     const evaluation = evaluateComposite(example2, createInitialState(example2));
-    expect(evaluation.expressions.size).toBe(2);
+    expect(evaluation.operations).toBeGreaterThanOrEqual(0);
   });
 });

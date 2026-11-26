@@ -1,6 +1,6 @@
 {
-  "version": "1.1",
-  "description": "GenUI 评测集（P0-d，共 38 题，分 8 类：含澄清 clarify 5 题与批改 grade 5 题）",
+  "version": "1.2",
+  "description": "GenUI 评测集（P0-e，共 48 题，分 11 类：含澄清 clarify 5 题与批改 grade 5 题，并覆盖 v4.4 新增的 copy/flow/math 与纯概念 compare）",
   "prompts": [
     {
       "id": "L01",
@@ -131,6 +131,15 @@
       "expectedIntent": ["compare", "table"]
     },
     {
+      "id": "D06",
+      "category": "decision",
+      "title": "GeForce / GTX / RTX 品牌层级概念对比",
+      "prompt": "GeForce、GTX 和 RTX 三个名字之间是什么关系？各自代表什么定位？",
+      "expectGenui": true,
+      "expectedIntent": ["compare"],
+      "expectConceptCompare": true
+    },
+    {
       "id": "G01",
       "category": "guide",
       "title": "Windows 11 前端开发环境配置清单",
@@ -199,6 +208,22 @@
       "category": "plain",
       "title": "日常闲聊放松",
       "prompt": "今天工作有点累，跟我随便聊聊放松一下。",
+      "expectGenui": false,
+      "expectedIntent": []
+    },
+    {
+      "id": "P06",
+      "category": "plain",
+      "title": "会议纪要书面化润色",
+      "prompt": "把这段 80 字的会议纪要润色得更书面化：下周一把灰度方案发群里，测试同学先过一遍，有问题周三前反馈，没问题就周四上线。",
+      "expectGenui": false,
+      "expectedIntent": []
+    },
+    {
+      "id": "P07",
+      "category": "plain",
+      "title": "TCP 三次握手 SYN/ACK 简答",
+      "prompt": "TCP 三次握手里 SYN 和 ACK 分别代表什么含义？简短答即可。",
       "expectGenui": false,
       "expectedIntent": []
     },
@@ -305,6 +330,62 @@
       "prompt": "出 2 道关于名义利率与实际年化利率对比的选择题测试一下我，提交后你结合我的答案帮我复盘哪里理解错了。",
       "expectGenui": true,
       "expectedIntent": ["form"]
+    },
+    {
+      "id": "X01",
+      "category": "copy",
+      "title": "租房提前退租沟通话术",
+      "prompt": "我租的房子要提前三个月退租，帮我写一段跟房东沟通的电话和微信话术，能直接复制发出去的那种。",
+      "expectGenui": true,
+      "expectedIntent": ["copy"]
+    },
+    {
+      "id": "X02",
+      "category": "copy",
+      "title": "向技术支持报障的邮件模板",
+      "prompt": "线上接口突然开始返回 502，要写给技术支持一封报障邮件，帮我整理成可以直接复制粘贴的模板。",
+      "expectGenui": true,
+      "expectedIntent": ["copy"]
+    },
+    {
+      "id": "F01",
+      "category": "flow",
+      "title": "OAuth 2.0 授权码模式交互流程",
+      "prompt": "OAuth 2.0 授权码模式的完整交互流程是怎样的？各个角色之间按什么顺序交互？",
+      "expectGenui": true,
+      "expectedIntent": ["flow"]
+    },
+    {
+      "id": "F02",
+      "category": "flow",
+      "title": "浏览器输入 URL 到页面渲染的分层链路",
+      "prompt": "在浏览器地址栏输入一个 URL 到页面最终渲染出来，中间经过了哪些分层环节？帮我理清整体架构链路。",
+      "expectGenui": true,
+      "expectedIntent": ["flow"]
+    },
+    {
+      "id": "M01",
+      "category": "math",
+      "title": "向量子空间判定条件与 R² 几何直观",
+      "prompt": "线性代数里判断一个集合是不是向量子空间的三个条件是什么？R² 里的子空间几何上长什么样？",
+      "expectGenui": true,
+      "expectedIntent": ["card", "chart"]
+    },
+    {
+      "id": "M02",
+      "category": "math",
+      "title": "三角函数 y = A sin(ωx) 参数调节",
+      "prompt": "三角函数 y = A sin(ωx) 里振幅 A 和角频率 ω 分别改变图像的什么特征？想让周期变长该调哪个？",
+      "expectGenui": true,
+      "expectedIntent": ["slider", "result", "chart"]
+    },
+    {
+      "id": "M03",
+      "category": "math",
+      "title": "二维向量加法的平行四边形法则",
+      "prompt": "二维向量 u + v 的平行四边形法则怎么用图形表示？和三角形法则是什么关系？",
+      "expectGenui": true,
+      "expectedIntent": ["chart"]
     }
   ]
 }

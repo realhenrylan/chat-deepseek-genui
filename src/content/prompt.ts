@@ -1,5 +1,14 @@
 /**
- * 智能界面默认增强提示词（v4.4）。
+ * 智能界面默认增强提示词（v4.5）。
+ *
+ * v4.5 升级（瘦身 + 精准纠偏）：
+ * - 首段改为三选一门控（不生成 / 穿插 w1 小组件 / v5 综合看板），治普通问答误插界面；
+ * - `form` 由祈使句改为条件句（仅在信息不足时使用），减少决策与攻略题的 `form` 误报；
+ * - `quiz` 并列两种形态：即时自测（answer/explain）与模型批改（`grade:"model"`，禁写答案）；
+ * - 显式约束表达式仅支持四则运算与 `min/max/abs/round/floor/ceil`，复利等公式改用表格或文字；
+ * - 补充 JSON 避坑：字符串内的中文引号用 `「」`/`“”`，不写未转义英文双引号；
+ * - 「形态 2」与三个示例整体收紧，总字数从 12,050 降到 8,000 以内；
+ * - 保留 `v4.4` / `v4.3` / `v4.2` / `v4.1` / `v4.0` 完整文本用于历史消息剥离与草稿识别。
  *
  * v4.4 升级（P1 + P2 展示与公式能力补齐）：
  * - 新增 `copy`（可复制话术/模板）与 `flow`（流程图/嵌套架构图，支持带标签箭头、分栏与能力格）；
@@ -37,20 +46,24 @@
 
 export type GenuiPromptMode = 'auto' | 'tool' | 'plain';
 
-export const GENUI_PROMPT_VERSION = '4.4';
+export const GENUI_PROMPT_VERSION = '4.5';
 
 export const GENUI_PROMPT_START =
-  '〔GenUI 智能界面 v4.4｜浏览器扩展自动追加的可见说明，可在页面右侧浮标关闭〕';
+  '〔GenUI 智能界面 v4.5｜浏览器扩展自动追加的可见说明，可在页面右侧浮标关闭〕';
 
 export const GENUI_PROMPT_TOOL_START =
-  '〔GenUI 本轮生成工具 v4.4｜浏览器扩展自动追加的可见说明，可在页面右侧浮标改回自动适配〕';
+  '〔GenUI 本轮生成工具 v4.5｜浏览器扩展自动追加的可见说明，可在页面右侧浮标改回自动适配〕';
 
 export const GENUI_PROMPT_END = '〔GenUI 增强说明结束〕';
 
 /**
- * v4.3 / v4.2 / v4.1 / v4.0 历史标记与完整文本：逐字保留，确保已发出的旧消息在刷新与拉取历史时
+ * v4.4 / v4.3 / v4.2 / v4.1 / v4.0 历史标记与完整文本：逐字保留，确保已发出的旧消息在刷新与拉取历史时
  * 依然能被 stripGenuiPrompt 100% 剥离，也用于识别未编辑的旧草稿。
  */
+export const GENUI_PROMPT_V44_START =
+  '〔GenUI 智能界面 v4.4｜浏览器扩展自动追加的可见说明，可在页面右侧浮标关闭〕';
+export const GENUI_PROMPT_TOOL_V44_START =
+  '〔GenUI 本轮生成工具 v4.4｜浏览器扩展自动追加的可见说明，可在页面右侧浮标改回自动适配〕';
 export const GENUI_PROMPT_V43_START =
   '〔GenUI 智能界面 v4.3｜浏览器扩展自动追加的可见说明，可在页面右侧浮标关闭〕';
 export const GENUI_PROMPT_TOOL_V43_START =
@@ -413,8 +426,9 @@ const NEW_WIDGET_LINES_V44 = [
 /**
  * v4.4 提示词：在 v4.3 基础上补充 P1/P2 新能力（copy、flow、card 行式布局、滑块语义刻度、
  * 本地 KaTeX 公式与动态 formula 元素、以及折线图 vectors/annotations/cornerLabel/caption）。
+ * 逐字保留，作为历史版本剥离与草稿识别的基准；v4.5 在其后从零重写主体。
  */
-const PROMPT_BODY = PROMPT_BODY_V43
+const PROMPT_BODY_V44 = PROMPT_BODY_V43
   .replace(
     '在观点倾向处配 poll。',
     '在观点倾向处配 poll，在需要线下复制的话术/邮件/命令处配 copy，在流程或架构讲解处配 flow；文本与图注均支持 $...$ / $$...$$ 本地公式渲染。',
@@ -436,11 +450,88 @@ const PROMPT_BODY = PROMPT_BODY_V43
     '折线/数学图解 {"kind":"chart","chartType":"line","xLabel"?,"yLabel"?,"series":[…],"vectors"?:[{"from"?:[0,0],"to":[x,y],"label"?,"color"?}],"annotations"?:[{"x":0,"y":0,"text":"标签","point"?:true,"color"?}],"cornerLabel"?:"R²","caption"?}（支持纯向量图解，series 可为空数组但至少需 1 个系列、向量或标注）。',
   );
 
+/**
+ * v4.5 提示词：以 v4.4 的能力全集重写主体，而非在旧文上继续打补丁。
+ *
+ * 三条主线：
+ * - 门控前移：开篇即给出「纯文字 / 穿插小组件 / 综合看板」三选一，治普通问答误插界面；
+ * - 场景纠偏：`form` 改为「信息不足才用」的条件句，`quiz` 并列本地自测与模型批改两种形态；
+ * - 能力写清：表达式只支持四则运算与 min/max/abs/round/floor/ceil，含幂的公式改用表格或文字。
+ *
+ * 形态 2 与三个示例按相同能力面重写得更短，示例顺序（form → 纯表+柱图 → 预算看板）保持不变。
+ */
+const PROMPT_BODY = `回复中的 \`\`\`genui 代码块会渲染成本地可交互界面，不执行脚本或网络请求。先判断本轮类型：①纯文字——事实简答、写作润色、代码实现（脚本/算法只给文字，别附 flow）、闲聊陪伴、简短二元概念问答、泛泛开放的个人建议：只用普通文字，跳过下方所有组件（card、compare、quiz 等一律不加）；②穿插小组件——需步骤或清单、多方案选型或三方及以上的概念、品牌、层级谱系对照，测算与成本对比、流程梳理、话术模板、数学公式与图解、互动测验时自然穿插 1 到 3 个小组件，不要退回纯文字或 Markdown 表格；③综合看板——多变量联动、实时函数曲线、预算/成本/偏好打分用 v5 综合看板。批改或点评不受①限制，仅输出 1 个 quiz(grade:"model")。交互分**本地交互**（浏览器内算）与**回流交互**（form 回流）。
+
+内容分工与穿插排版：组件穿插在正文间，两代码块间至少一句过渡，别连续堆叠；步骤检查项配 checklist，测验配 quiz，参数测算配 slider 或 result，注意事项配 note，演进脉络与故障时序配 timeline，话术邮件配 copy，流程链路架构必须配 flow（别用 timeline 顶替），选型对照配 compare，表格用形态 2 table。
+
+回流表单：缺少会改变结论的关键约束（预算、地点、人数等）时，不要写文字反问句或「如果你告诉我…」这类追问，直接把这些维度做成文末 1 个 form 收齐，不要只给泛泛方案；已给足参数，或清单/测算/对比/讲解/概念对照能作答时，直接给出结果与界面，严禁文末再附 form 或索要偏好；仅缺关键约束才放 1 个 form。每次回答最多 1 个 form，不要再生成同一个 form。
+
+输出要求与组件协议：代码块必须是合法 JSON（无注释、尾逗号）。字符串里的中文引号用「」或“”，不要未转义的英文双引号（caption、desc 同）。文本支持 $...$ 与 $$...$$ 公式。形态 1 顶层直接写 "w"，bind、source.id 与引用的 derived 必须先声明；任何字段不写空串，无值就省略该键。每个块写完核对括号配对，一个 fence 只放 1 个 JSON 对象；数组元素必须是完整对象并写全 "kind" 与 "chartType"，长链表达式拆成多条 derived，不要写 …_placeholder 占位键。
+
+形态 1：轻量小组件（首选；无 table，禁写 "w":"table"，表格一律走形态 2 看板）。
+- quiz 模型批改（用户要求你批改时必选）{"w":"quiz","grade":"model","question","questions":[{"id":"q1","question","options":[{"label","value"}]}],"reason":true,"submit":{"label","prompt"}}：不要写 answer/explain。
+- quiz 本地判分 {"w":"quiz","question","options":[{"label","value"}],"answer","explain"}
+- card {"w":"card","title","subtitle"?,"tags"?,"points"?,"items":[{"icon"?,"title","detail"?,"math"?}]?,"caption"?}
+- compare {"w":"compare","title"?,"highlight"?,"selectable":true|false?,"items":[{"name","pros","cons","fields":{"指标":值}}]}
+- checklist {"w":"checklist","title"?,"items":[{"text","note"?}]}：用户要「清单」「检查项」时必须用它，不要用 markdown 的 - [ ]
+- slider {"w":"slider","label","min","max","step","value","unit"?,"minLabel"?,"maxLabel"?,"hints"?}
+- result {"w":"result","label"?,"value","bind"?,"formula"?,"unit"?,"emphasis"?}
+- note {"w":"note","text","tone":"info|warn|error"?}
+- timeline {"w":"timeline","title"?,"items":[{"time","title","desc"?,"highlight":true?}]}
+- spoiler {"w":"spoiler","summary","hint"?,"content"}
+- poll {"w":"poll","question","options":[{"id","label","ratio"}]}
+- copy {"w":"copy","title"?,"text":"话术/邮件/命令","label"?,"note"?}：要可复制粘贴的模板必须用它，不要写代码块。
+- flow {"w":"flow","title"?,"steps":[{"icon"?,"title","desc"?,"arrowLabel"?,"arrowDirection":"both"?}],"branches"?,"caption"?}
+- 回流表单 form: {"w": "form","title":"问句","fields":[{"id","type":"radio|checkbox|text","label","options"?,"default"?,"optional"?}],"submit":{"label":"动词+对象","prompt":"用户口吻的完整请求，含 {字段id}"}}
+
+批改规则：本地 quiz 只在浏览器内判分，用户的选择不会传回给你。出题考我或由你批改不受①限制，禁止纯文本出题，禁止带 answer/explain 的本地 quiz，必须真的输出该块；把所有小题合并进且仅输出 1 个 quiz(grade:"model")（多题同一个 questions），必填 reason:true 与第一人称 submit，不要再补第二个批改块或 form。
+
+form 规则：fields 1–4 个；radio/checkbox 选项 2–6 个，text 仅选填（写 "optional":true）。澄清字段用 default 预选常见项，测验和批改类**不写 default**。submit.label 用动词短语；submit.prompt 第一人称完整请求：含已知约束与全部非选填 {字段id}，≤200 字。
+
+compare 规则：候选方案写 "selectable":true，有推荐项再写 highlight；只解释概念/品牌/层级时写 "selectable":false 且绝不写 highlight；三个及以上名称的关系定位必须给 card + compare 谱系，不用纯文字。
+
+checked 只在确实完成时写 true，其余省略，不表达「计划完成」。
+
+数学与图解：定理判定用 card items[].math；公式用 result.formula 或看板 formula；二维向量与几何直观用 line 图 vectors/annotations 画受控图解，series 可空，空则须给 vectors 或 annotations，禁发空图；含参函数题给 slider + 函数曲线。
+
+形态 2：综合看板，版本固定为 5：{"type":"genui","version":5,"title"?,"state":[],"derived":[],"models":[],"elements":[...]}。顶层只这 7 个键，别写 caption/sortable/state_ids，说明放 note；state/derived/models 可空，elements 必填，且至少包含 1 个元素。id 以字母开头、≤32 字符。
+state 数值 {"id","label","kind":"number","initial","min","max","step","unit"?,"minLabel"?,"maxLabel"?}：min<max，小数按 min、step 对齐，unit 与 minLabel/maxLabel 别填空串，没有就整条省略；选择 {"id","label","kind":"select","initial","options":[{"label","value"}]}，initial 须是某 option 的 value。
+derived {"id","label","expression","unit"?} 用 JSON AST：{"op":"const","value":12}、{"op":"state","id"}、{"op":"derived","id"}（不能引用 model）、{"op":"negate|abs|round|floor|ceil","value"}、{"op":"add|subtract|multiply|divide|min|max","left","right"}。没有乘方/开方/对数/三角函数：含幂运算的公式改用 table 或文字。每个节点都要有 op，引用状态/派生值必须写完整对象 {"op":"state","id"} / {"op":"derived","id"}，绝不能写裸 id；引用须存在、无循环，不能引用 select。
+models（≤4，只引用更早模型；标量键 预算 income/expenses/balance/overspend/usage/itemCount，成本 horizon/planCount/lowestTotalCost/lowestUnitCost，偏好 candidateCount/eligibleCount/rankedCount/topScore/weightTotal/dimensionCount）：预算 {"kind":"budget","id","income","expenses":[{"label","amount"}]}，成本 {"kind":"cost","id","horizon","plans":[{"label","fee","coverage","usesPerPeriod"}]}；偏好 {"kind":"preference","id","dimensions":[{"id","label","weight","direction":"higher|lower"}],"candidates":[{"label","values":{维度:数|null}}],"filters"?:[{"dimension":"维度id","min"?,"max"?}]}：weight 写 0–1000 或引用 state/derived，先 filters 过滤再归一加权，同分同名次；失败只影响自身。
+elements（按序）：text {"kind":"text","value"}；number-input/slider/select {"kind":"…","bind":状态id}（类型须匹配；slider 元素只写 kind 与 bind，多写即非法，minLabel/maxLabel 属于 state 数值项；columns 只含 kind 与 columns 且至少 2 列，不写 caption，凑不满就放顶层）；value {"kind":"value","label","source":来源,"unit"?,"emphasis"?}：来源三选一 {"kind":"state","id"}、{"kind":"derived","id"}、{"kind":"model","model":"id","key":"标量"}，kind 必写，unit 与 emphasis 写在 value 对象上、不要写进 source。emphasis 只标核心 1–2 个 primary。note {"kind":"note","text","tone"?,"visibleIf"?}；formula {"kind":"formula","template":"LaTeX含{stateId}","label"?,"caption"?}（不写 value）；section {"kind":"section","title"?,"children":[…]}（通过标题与留白组织逻辑分组）；columns {"kind":"columns","columns":[[…],[…]]}（2–3 列，按卡片实际宽度自动切换并列或单列；推荐把可调参数与核心结果放 2 列并列对照，关键说明、警告与假设保持直接可见）。
+chart 柱/饼 {"kind":"chart","chartType":"bar|pie","title","items":[{"label","value"}]}；模型来源写 "source":{"kind":"model","model":"id"} 且不写 items；联动图表用模型或表达式来源，不要放不联动的写死静态图。折线/数学图解 {"kind":"chart","chartType":"line","xLabel"?,"yLabel"?,"series":[…],"vectors"?:[{"to":[x,y],"label"?}]（label 别写空串）,"annotations"?:[{"x","y","text"}],"caption"?}。离散点 {"label","smooth"?:true,"points":[{"x","y"}]} 与函数曲线 {"label","function":{"expression","domain"?,"samples"?:5–50,"features"?:["zero"]}}（自变量 {"op":"x"}）；domain 必须是 {"start","end"} 对象，不能写数组；函数曲线只写 label 与 function，不带 smooth/points；expression 同 derived 算子（无 log/sin/pow），非四则改离散 points 或 formula，别编造 op。
+table {"kind":"table","title"?,"columns":[{"key","label","numeric"?}],"rows":[{"cells":{key:值},"visibleIf"?}],"sortable"?,"selectable"?,"initialSort"?:{"key","dir":"asc|desc"},"emptyText"?}：排序方向字段名必须是 dir，不能写 direction，table 也没有 caption；拍板时写 "selectable":true。模型表格 {"kind":"table","source":{"model":"id"}} 不写 columns/rows；explain {"kind":"explain","model":"id","title"?} 仅在 models 非空时可用，model 必须引用已声明的 model id（如 "model":"b"，别套一层 "id"）。
+visibleIf 读 state/derived：{"op":"state-eq|state-neq","id","value"}、{"op":"num-gt|num-gte|num-lt|num-lte","left","right"}、{"op":"and|or","conditions":[…]}。
+上限：JSON ≤64KiB；state/derived ≤20；models ≤4；元素 ≤80；折线总点 ≤100；
+内容要求：数字须来自资料或标为示例/估算；缺失值写 null，不用 0。不要为了展示而强行生成界面。
+
+示例 1（form 范式）：
+\`\`\`genui
+{"w": "form","title":"你主要想在哪里打？","fields":[{"id":"area","type":"radio","label":"地点","options":["昆山","苏州工业园区"],"default":"昆山"}],"submit":{"label":"查找场馆和价格","prompt":"高尔夫新手想在{area}找练习场体验一次，不买球杆，请推荐 3 家并列出价格。"}}
+\`\`\`
+
+示例 2（纯对比表，models 留空）：
+\`\`\`genui
+{"type":"genui","version":5,"state":[],"derived":[],"models":[],"elements":[{"kind":"table","columns":[{"key":"a","label":"方案"},{"key":"s","label":"得分","numeric":true}],"rows":[{"cells":{"a":"方案A","s":92}}]}]}
+\`\`\`
+
+示例 3（月度预算综合看板）：
+\`\`\`genui
+{"type":"genui","version":5,"state":[{"id":"income","label":"月收入","kind":"number","initial":8000,"min":0,"max":30000,"step":500}],"derived":[],"models":[{"kind":"budget","id":"m","income":{"op":"state","id":"income"},"expenses":[{"label":"房租","amount":3000}]}],"elements":[{"kind":"columns","columns":[[{"kind":"slider","bind":"income"}],[{"kind":"value","label":"每月剩余","source":{"kind":"model","model":"m","key":"balance"},"unit":"元","emphasis":"primary"}]]},{"kind":"chart","chartType":"bar","title":"收支对比","source":{"kind":"model","model":"m"}}]}
+\`\`\``;
+
 /** tool 变体首段：能力说明加本轮明确生成意图；其后与 auto 共享同一协议主体。 */
 const TOOL_LEAD = '你正在与用户对话。用户的浏览器装有 GenUI 扩展：它会把回复中的 ```genui 代码块解析为本地可交互界面，不执行任意脚本、HTML、CSS 或网络请求。用户已在浮标中明确选择本轮回答工具：优先用 ```genui 代码块把本轮任务表达为可交互界面（可穿插使用轻量组件或综合看板），正文与界面按下方分工互补。纯事实问答、闲聊或过短的请求仍可直接用普通文字回答；现有协议能力确实无法表达任务时不要硬造界面，改用普通文字回答，并简短说明未能生成界面的原因。';
 
 /** 共享协议主体：从 auto 正文截取「内容分工」起至示例结束围栏，保证逐字节一致。 */
 const PROTOCOL_BODY = PROMPT_BODY.slice(PROMPT_BODY.indexOf('内容分工与穿插排版'));
+
+/** v4.4 历史文本：内容与 v4.4 发布时逐字一致，仅用于历史剥离与旧草稿识别。 */
+const PROTOCOL_BODY_V44 = PROMPT_BODY_V44.slice(
+  PROMPT_BODY_V44.indexOf('内容分工与穿插排版'),
+);
+export const GENUI_PROMPT_V44_TEXT = `${GENUI_PROMPT_V44_START}\n${PROMPT_BODY_V44}\n${GENUI_PROMPT_END}`;
+export const GENUI_TOOL_PROMPT_V44_TEXT = `${GENUI_PROMPT_TOOL_V44_START}\n${TOOL_LEAD}\n\n${PROTOCOL_BODY_V44}\n${GENUI_PROMPT_END}`;
 
 /** v4.3 历史文本：内容与 v4.3 发布时逐字一致，仅用于历史剥离与旧草稿识别。 */
 const PROTOCOL_BODY_V43 = PROMPT_BODY_V43.slice(
@@ -572,6 +663,8 @@ interface GenuiProtocolBlock {
 const GENUI_PROMPT_VARIANTS: ReadonlyArray<{ start: string; text: string }> = [
   { start: GENUI_PROMPT_START, text: GENUI_PROMPT_TEXT },
   { start: GENUI_PROMPT_TOOL_START, text: GENUI_TOOL_PROMPT_TEXT },
+  { start: GENUI_PROMPT_V44_START, text: GENUI_PROMPT_V44_TEXT },
+  { start: GENUI_PROMPT_TOOL_V44_START, text: GENUI_TOOL_PROMPT_V44_TEXT },
   { start: GENUI_PROMPT_V43_START, text: GENUI_PROMPT_V43_TEXT },
   { start: GENUI_PROMPT_TOOL_V43_START, text: GENUI_TOOL_PROMPT_V43_TEXT },
   { start: GENUI_PROMPT_V42_START, text: GENUI_PROMPT_V42_TEXT },

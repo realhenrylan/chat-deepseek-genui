@@ -2,10 +2,102 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { appendGenuiPrompt } from '../src/content/prompt.ts';
-import type { EvalSuiteSummary, PromptDef } from './score.ts';
+import { appendGenuiPrompt, GENUI_PROMPT_TEXT, GENUI_PROMPT_VERSION } from '../src/content/prompt.ts';
+import {
+  GENUI_PROMPT_V30_TEXT,
+  GENUI_PROMPT_V31_TEXT,
+  GENUI_PROMPT_V32_TEXT,
+  GENUI_PROMPT_V40_TEXT,
+  GENUI_PROMPT_V41_TEXT,
+  GENUI_PROMPT_V42_TEXT,
+  GENUI_PROMPT_V43_TEXT,
+  GENUI_PROMPT_V44_TEXT,
+  GENUI_TOOL_PROMPT_TEXT,
+  GENUI_TOOL_PROMPT_V30_TEXT,
+  GENUI_TOOL_PROMPT_V31_TEXT,
+  GENUI_TOOL_PROMPT_V32_TEXT,
+  GENUI_TOOL_PROMPT_V40_TEXT,
+  GENUI_TOOL_PROMPT_V41_TEXT,
+  GENUI_TOOL_PROMPT_V42_TEXT,
+  GENUI_TOOL_PROMPT_V43_TEXT,
+  GENUI_TOOL_PROMPT_V44_TEXT,
+  hasGenuiPrompt,
+} from '../src/content/prompt.ts';
+import type { EvalSuiteSummary, PromptDef, RunEvaluationOptions } from './score.ts';
+import { DEFAULT_PROMPTS_PATH, resolvePromptsPath } from './score.ts';
 
 export type EvalPromptMode = 'auto' | 'tool';
+
+/**
+ * 提示词变体：默认 `current` 即 `GENUI_PROMPT_VERSION` 对应的正式文本。
+ * 历史变体用于 A/B 对比（例如 `--prompt-variant v4.4` 走 `GENUI_PROMPT_V44_TEXT`），
+ * 只影响评测请求拼接，不改变 `src/content/prompt.ts`。
+ */
+export const DEFAULT_PROMPT_VARIANT = 'current';
+
+interface PromptVariantEntry {
+  /** 写入 `_run-meta.json` 的版本号 */
+  version: string;
+  mode: Record<EvalPromptMode, string>;
+}
+
+const PROMPT_VARIANT_TEXTS: Readonly<Record<string, PromptVariantEntry>> = {
+  current: {
+    version: GENUI_PROMPT_VERSION,
+    mode: { auto: GENUI_PROMPT_TEXT, tool: GENUI_TOOL_PROMPT_TEXT },
+  },
+  'v4.5': {
+    version: '4.5',
+    mode: { auto: GENUI_PROMPT_TEXT, tool: GENUI_TOOL_PROMPT_TEXT },
+  },
+  'v4.4': {
+    version: '4.4',
+    mode: { auto: GENUI_PROMPT_V44_TEXT, tool: GENUI_TOOL_PROMPT_V44_TEXT },
+  },
+  'v4.3': {
+    version: '4.3',
+    mode: { auto: GENUI_PROMPT_V43_TEXT, tool: GENUI_TOOL_PROMPT_V43_TEXT },
+  },
+  'v4.2': {
+    version: '4.2',
+    mode: { auto: GENUI_PROMPT_V42_TEXT, tool: GENUI_TOOL_PROMPT_V42_TEXT },
+  },
+  'v4.1': {
+    version: '4.1',
+    mode: { auto: GENUI_PROMPT_V41_TEXT, tool: GENUI_TOOL_PROMPT_V41_TEXT },
+  },
+  'v4.0': {
+    version: '4.0',
+    mode: { auto: GENUI_PROMPT_V40_TEXT, tool: GENUI_TOOL_PROMPT_V40_TEXT },
+  },
+  'v3.2': {
+    version: '3.2',
+    mode: { auto: GENUI_PROMPT_V32_TEXT, tool: GENUI_TOOL_PROMPT_V32_TEXT },
+  },
+  'v3.1': {
+    version: '3.1',
+    mode: { auto: GENUI_PROMPT_V31_TEXT, tool: GENUI_TOOL_PROMPT_V31_TEXT },
+  },
+  'v3.0': {
+    version: '3.0',
+    mode: { auto: GENUI_PROMPT_V30_TEXT, tool: GENUI_TOOL_PROMPT_V30_TEXT },
+  },
+};
+
+/** 解析 `--prompt-variant`：返回该变体在给定模式下的版本号与完整文本。 */
+export function resolvePromptVariant(
+  variant: string,
+  mode: EvalPromptMode,
+): { version: string; text: string } {
+  const key = variant.trim().toLowerCase();
+  const entry = PROMPT_VARIANT_TEXTS[key];
+  if (!entry) {
+    throw new Error(
+      `未知提示词版本: ${variant}（可选: ${Object.keys(PROMPT_VARIANT_TEXTS).join(', ')}）`,
+    );
+  }
+  return { version: entry.version, text: entry.mode[mode] };
+}
 
 export interface EvalRunOptions {
   outDir: string;
@@ -18,6 +110,10 @@ export interface EvalRunOptions {
   skipExisting: boolean;
   timeoutMs: number;
   scoreAfter: boolean;
+  /** 评测集 JSON 路径；相对路径按仓库根目录解析。默认 `eval/prompts.json`。 */
+  promptsPath: string;
+  /** 提示词变体，默认 `current`；历史变体用于 A/B 对比（如 `v4.4`）。 */
+  promptVariant: string;
   help?: boolean;
 }
 
@@ -25,7 +121,7 @@ export interface EvalRunDeps {
   rootDir?: string;
   env?: Record<string, string | undefined>;
   fetchFn?: typeof globalThis.fetch;
-  scoreFn?: (runsDir: string) => EvalSuiteSummary | null;
+  scoreFn?: (runsDir: string, options?: RunEvaluationOptions) => EvalSuiteSummary | null;
   log?: (line: string) => void;
   retryDelayMs?: number;
 }
@@ -41,7 +137,8 @@ export interface EvalRunReport {
 
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_MODEL = 'deepseek-chat';
-const DEFAULT_OUT_DIR = 'eval/runs/v4.2';
+/** 默认输出目录跟随当前提示词版本，便于每次升级自动留档 A/B 对比。 */
+export const DEFAULT_OUT_DIR = `eval/runs/v${GENUI_PROMPT_VERSION}`;
 const DEFAULT_CONCURRENCY = 4;
 const DEFAULT_TIMEOUT_MS = 90_000;
 
@@ -122,6 +219,8 @@ export function parseRunArgs(
   let skipExisting = false;
   let timeoutMs = DEFAULT_TIMEOUT_MS;
   let scoreAfter = true;
+  let promptsPath = DEFAULT_PROMPTS_PATH;
+  let promptVariant = DEFAULT_PROMPT_VARIANT;
   let help = false;
 
   const takeValue = (idx: number, flag: string): string => {
@@ -169,6 +268,12 @@ export function parseRunArgs(
       }
       timeoutMs = Math.floor(parsed);
       i += 1;
+    } else if (arg === '--prompts') {
+      promptsPath = takeValue(i, arg);
+      i += 1;
+    } else if (arg === '--prompt-variant' || arg === '--prompt-version') {
+      promptVariant = takeValue(i, arg);
+      i += 1;
     } else if (arg === '--skip-existing') {
       skipExisting = true;
     } else if (arg === '--no-score') {
@@ -192,13 +297,26 @@ export function parseRunArgs(
     skipExisting,
     timeoutMs,
     scoreAfter,
+    promptsPath,
+    promptVariant,
     help,
   };
 }
 
 /** 按扩展真实发送链路（用户消息末尾追加增强协议）拼接请求文本。 */
-export function buildEvalUserPrompt(rawPrompt: string, mode: EvalPromptMode): string {
-  return appendGenuiPrompt(rawPrompt, mode).value;
+export function buildEvalUserPrompt(
+  rawPrompt: string,
+  mode: EvalPromptMode,
+  promptText?: string,
+): string {
+  if (promptText === undefined) {
+    return appendGenuiPrompt(rawPrompt, mode).value;
+  }
+  if (rawPrompt.trim() === '' || hasGenuiPrompt(rawPrompt)) {
+    return rawPrompt;
+  }
+  const separator = rawPrompt.endsWith('\n\n') ? '' : rawPrompt.endsWith('\n') ? '\n' : '\n\n';
+  return rawPrompt + separator + promptText;
 }
 
 class FatalApiError extends Error {
@@ -304,7 +422,9 @@ async function fetchPromptReply(params: {
   throw lastError ?? new Error('未知请求失败');
 }
 
-async function loadScoreRunner(): Promise<(runsDir: string) => EvalSuiteSummary | null> {
+async function loadScoreRunner(): Promise<
+  (runsDir: string, options?: RunEvaluationOptions) => EvalSuiteSummary | null
+> {
   const g = globalThis as unknown as { require?: unknown };
   if (typeof g.require === 'undefined') {
     g.require = createRequire(import.meta.url);
@@ -344,7 +464,7 @@ export async function executeEvalRun(
     );
   }
 
-  const promptsPath = join(rootDir, 'eval', 'prompts.json');
+  const promptsPath = resolvePromptsPath(opts.promptsPath, rootDir);
   const dataset = JSON.parse(readFileSync(promptsPath, 'utf8')) as { prompts: PromptDef[] };
   const selected = selectPrompts(dataset.prompts, opts);
   if (selected.length === 0) {
@@ -354,10 +474,13 @@ export async function executeEvalRun(
   const outAbsDir = resolve(rootDir, opts.outDir);
   mkdirSync(outAbsDir, { recursive: true });
 
+  const variant = resolvePromptVariant(opts.promptVariant, opts.mode);
+
   const completionsUrl = normalizeCompletionsUrl(opts.baseUrl);
   log(
-    `开始评测 [${selected.length} 题] model=${opts.model} mode=${opts.mode} out=${opts.outDir} concurrency=${opts.concurrency}`,
+    `开始评测 [${selected.length} 题] model=${opts.model} mode=${opts.mode} variant=${variant.version} out=${opts.outDir} concurrency=${opts.concurrency}`,
   );
+  log(`评测集: ${promptsPath}`);
 
   let nextIdx = 0;
   let abortedFatal: FatalApiError | null = null;
@@ -380,7 +503,7 @@ export async function executeEvalRun(
         continue;
       }
 
-      const userContent = buildEvalUserPrompt(promptDef.prompt, opts.mode);
+      const userContent = buildEvalUserPrompt(promptDef.prompt, opts.mode, variant.text);
       try {
         const reply = await fetchPromptReply({
           url: completionsUrl,
@@ -419,6 +542,8 @@ export async function executeEvalRun(
         model: opts.model,
         mode: opts.mode,
         baseUrl: completionsUrl,
+        promptVersion: variant.version,
+        promptChars: variant.text.length,
         selectedIds: selected.map((p) => p.id),
         completedCount,
         skippedCount,
@@ -437,7 +562,7 @@ export async function executeEvalRun(
   let summary: EvalSuiteSummary | null = null;
   if (opts.scoreAfter) {
     const scoreFn = deps.scoreFn ?? (await loadScoreRunner());
-    summary = scoreFn(opts.outDir);
+    summary = scoreFn(opts.outDir, { promptsPath, rootDir });
   }
 
   return {
@@ -454,7 +579,9 @@ const HELP_TEXT = `用法:
   npm run eval:run -- [选项] [输出目录]
 
 选项:
-  --out <dir>            输出目录（默认 eval/runs/v4.2）
+  --out <dir>            输出目录（默认 eval/runs/v${GENUI_PROMPT_VERSION}）
+  --prompts <path>       评测集路径（默认 eval/prompts.json，如 eval/prompts-holdout.json）
+  --prompt-variant <v>   提示词版本（默认 current，可选 v4.5/v4.4/v4.3/... 用于 A/B 对比）
   --category <a,b>       按分类筛选（如 clarify,grade）
   --only <id1,id2>       仅运行指定题号（如 C01,Q01）
   --mode <auto|tool>     提示词模式（默认 auto，同网页默认增强模式）
