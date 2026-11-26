@@ -337,15 +337,52 @@ function supportedKinds(version: number | null): readonly string[] {
   return version === null ? SUPPORTED_KINDS[3]! : (SUPPORTED_KINDS[version] ?? []);
 }
 
+function isIndexSegment(segment: string | undefined): boolean {
+  return segment !== undefined && /^\d+$/.test(segment);
+}
+
+/**
+ * 列出该路径上所有「真正的元素对象」位置：
+ * `/elements/<n>`、`/elements/<n>/children/<m>`、`/elements/<n>/columns/<c>/<m>`
+ * （可继续嵌套 children/columns）。按由浅到深返回。
+ *
+ * 元素内部的其他对象（`value.source`、`models[i]`、表格 `cells` 等）即使带
+ * `kind` 字段也不是元素，不能当作元素类型上报。
+ */
+function elementNodePointers(instancePath: string): string[] {
+  const segments = instancePath.split('/').filter(Boolean);
+  if (segments[0] !== 'elements' || !isIndexSegment(segments[1])) return [];
+  const pointers: string[] = [`/elements/${segments[1]}`];
+  let position = 2;
+  while (position < segments.length) {
+    if (segments[position] === 'children' && isIndexSegment(segments[position + 1])) {
+      position += 2;
+      pointers.push(`/${segments.slice(0, position).join('/')}`);
+      continue;
+    }
+    if (
+      segments[position] === 'columns' &&
+      isIndexSegment(segments[position + 1]) &&
+      isIndexSegment(segments[position + 2])
+    ) {
+      position += 3;
+      pointers.push(`/${segments.slice(0, position).join('/')}`);
+      continue;
+    }
+    break;
+  }
+  return pointers;
+}
+
 /**
  * 找到错误所属的最深元素对象。元素可以嵌套在 section.children / columns 中，
- * 因此不能只按第一个 /elements/N 分组。
+ * 因此不能只按第一个 /elements/N 分组；同时必须排除 `value.source.kind = "const"`
+ * 这类「带 kind 但不是元素」的内部对象。
  */
 function nearestElementPath(error: ErrorObject, data: unknown): string | null {
-  if (!ELEMENT_PATH.test(error.instancePath)) return null;
-  const segments = error.instancePath.split('/').filter(Boolean);
-  for (let length = segments.length; length >= 2; length -= 1) {
-    const pointer = `/${segments.slice(0, length).join('/')}`;
+  const pointers = elementNodePointers(error.instancePath);
+  for (let index = pointers.length - 1; index >= 0; index -= 1) {
+    const pointer = pointers[index];
     const value = valueAtPointer(data, pointer);
     if (
       typeof value === 'object' &&
@@ -383,6 +420,15 @@ function isVersionNoise(error: ErrorObject, version: number | null): boolean {
     version >= 2 &&
     error.keyword === 'additionalProperties' &&
     (property === 'state' || property === 'derived')
+  ) {
+    return true;
+  }
+  // v1–v4 的根级 oneOf 分支都不接受 models，v5 文档会被这些分支连带着报
+  // `additionalProperties: "models"`；与当前文档无关，必须剔除。
+  if (
+    version >= 5 &&
+    error.keyword === 'additionalProperties' &&
+    property === 'models'
   ) {
     return true;
   }
@@ -713,7 +759,7 @@ export function diagnoseParseFailure(failure: ParseFailure, raw = ''): GenuiDiag
         summary: `${failure.detail}。可以请模型改用受支持的版本重发。`,
         path: 'version',
         pointer: '/version',
-        expected: '版本号 1、2 或 3',
+        expected: `版本号 1–${PROTOCOL_VERSION}`,
         detail: failure.detail,
         issues: [],
         repairable: true,

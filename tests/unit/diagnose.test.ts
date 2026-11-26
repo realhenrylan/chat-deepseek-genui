@@ -405,6 +405,90 @@ describe('语义错误的修复路径', () => {
     expect(diagnostic.path).toMatch(/^derived\[\d+\]\.expression$/);
     expect(diagnostic.expected).toContain('循环');
   });
+
+  it('v5 元素里 value.source.kind="const" 不会被误读成元素类型', () => {
+    const raw = JSON.stringify({
+      type: 'genui',
+      version: 5,
+      state: [],
+      derived: [],
+      models: [],
+      elements: [
+        {
+          kind: 'value',
+          label: '剩余',
+          source: { kind: 'const', value: 1 },
+        },
+      ],
+    });
+    const failure = failureOf(raw);
+    const diagnostic = diagnoseParseFailure(failure, raw);
+
+    expect(diagnostic.path).not.toContain('elements[0].const');
+    expect(diagnostic.expected ?? '').not.toContain('受支持的元素类型');
+  });
+
+  it('models 派生表达式的错误定位到 derived[0].expression 而不是根节点', () => {
+    const raw = JSON.stringify({
+      type: 'genui',
+      version: 5,
+      state: [{ id: 'income', label: '收入', kind: 'number', initial: 0, min: 0, max: 10, step: 1 }],
+      derived: [
+        { id: 'd', label: 'D', expression: { op: 'add', left: { op: 'state', id: 'income' }, right: { op: 'model', id: 'm' } } },
+      ],
+      models: [
+        {
+          kind: 'budget',
+          id: 'm',
+          income: { op: 'state', id: 'income' },
+          expenses: [],
+        },
+      ],
+      elements: [{ kind: 'text', value: '看板' }],
+    });
+    const failure = failureOf(raw);
+    const diagnostic = diagnoseParseFailure(failure, raw);
+
+    expect(diagnostic.path).toContain('derived[0].expression');
+  });
+
+  it('嵌套 columns/children 中的元素错误定位到该元素节点', () => {
+    const raw = JSON.stringify({
+      type: 'genui',
+      version: 5,
+      state: [],
+      derived: [],
+      models: [],
+      elements: [
+        {
+          kind: 'columns',
+          columns: [
+            [{ kind: 'sparkline', label: '怪元素' }],
+            [{ kind: 'text', value: '另一列' }],
+          ],
+        },
+      ],
+    });
+    const failure = failureOf(raw);
+    const diagnostic = diagnoseParseFailure(failure, raw);
+
+    expect(failure.issues?.[0]?.pointer).toBe('/elements/0/columns/0/0/kind');
+    expect(diagnostic.path).toBe('elements[0].columns[0][0].kind');
+    expect(diagnostic.summary).toContain('sparkline');
+  });
+
+  it('版本号超出上限时给出动态范围 版本号 1–5', () => {
+    const raw = JSON.stringify({
+      type: 'genui',
+      version: 99,
+      elements: [{ kind: 'text', value: '未来版本' }],
+    });
+    const failure = failureOf(raw);
+    const diagnostic = diagnoseParseFailure(failure, raw);
+
+    expect(diagnostic.expected).toContain('版本号 1–5');
+    expect(diagnostic.expected).not.toContain('版本号 1、2 或 3');
+  });
 });
 
 describe('长 JSON 的修复请求位置', () => {
